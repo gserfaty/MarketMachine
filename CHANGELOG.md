@@ -5,6 +5,11 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); this p
 
 ## [Unreleased]
 
+### Market movers upgrade (2026-11-30)
+- Refreshes every 15 minutes. Stories are now US and Canada housing only (prices, sales, inventory, rents, mortgages, homebuilders, policy; Fed or Bank of Canada news only when tied to housing or mortgages). Primary sources are direct publisher RSS feeds (NYT, CNBC, HousingWire, Redfin, Realtor.com, Mortgage News Daily, Globe and Mail, CBC) with Google News US and Canada searches as the broad secondary source. Canadian impact notes leave out the US 30-year rate.
+- Similar headlines are merged, keeping the most highly regarded source (tier 1-3 map in `housing/news.py`, then newest); tier-3 outlets only fill in when fewer than 8 tier 1-2 stories exist.
+- Each story is a card with a thumbnail (from the feed or the article's og:image, hotlinked; a themed placeholder otherwise), a larger headline link, source, age, theme chip and the impact note. Offline tests added for images, og:image, dedupe, tiers and the housing filter.
+
 ### Fix: pages broke after deploys that add shared helpers (2026-11-30)
 - Streamlit Cloud pulls new code into the running app but keeps already-imported `housing.*` modules, so a page importing a new helper from `housing.shared` failed with `ImportError` until the app was rebooted (after PR #14 and again after PR #18). `housing/__init__.py` records when the package was imported and how many source files it had; `app.py` re-imports `housing.*` when a source file on disk is newer than that or the count changed, so the site recovers on the next page load without a reboot.
 - Verified locally: with the old `app.py`, adding a helper to `shared.py` while the app runs reproduces the live `ImportError`; with the fix, the same change loads, and the fix recovers an already-broken running app.
