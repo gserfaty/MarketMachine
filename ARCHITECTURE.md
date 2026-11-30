@@ -31,7 +31,7 @@ All in `housing/shared.py`, so every page shares the same caches:
 
 - Precomputed forecasts: `housing/precompute.py` (`python -m housing.precompute OUT_DIR`, run monthly by `.github/workflows/precompute.yml`) publishes `<h>m.json` to the `forecasts` branch. `cached_forecast` and `api.main.forecast` fetch it (app: `st.cache_data` ttl 6h) and use it only if its `as_of_key` matches; else they train on demand. Serialization: `model.result_to_json` / `result_from_json`, also used by the Redis cache.
 
-- On each run `app.py` first drops `housing.*` from `sys.modules` if any `housing/**/*.py` changed since the last run (Streamlit Cloud hot-pulls code but keeps imported modules), so a redeploy never needs a reboot.
+- On each run `app.py` first drops `housing.*` from `sys.modules` if any `housing/**/*.py` is newer than `housing.LOADED_NS` or the file count differs from `housing.N_FILES` (Streamlit Cloud hot-pulls code but keeps imported modules), so a redeploy never needs a reboot.
 
 ## Navigation
 `app.py` registers `st.Page("housing/pages/<name>.py", ...)` entries and runs `st.navigation`. `findings` is registered with `visibility="hidden"` as an alias for old /findings links (6 visible items).

@@ -6,18 +6,21 @@ import streamlit as st
 
 
 def _drop_stale_housing_modules() -> None:
-    """After a redeploy, re-import housing.* if its source changed since the last run.
+    """After a redeploy, re-import housing.* if its source on disk is newer than the loaded modules.
 
     Streamlit Cloud pulls new code into the running process but keeps already-imported modules,
     so a page importing a new helper from housing.shared failed with ImportError until a reboot.
     """
-    # ponytail: process-wide fingerprint; a rerun racing the purge in another session may re-import twice, harmless
+    pkg = sys.modules.get("housing")
+    if pkg is None:
+        return
     files = list((Path(__file__).parent / "housing").rglob("*.py"))
-    stamp = (len(files), max(p.stat().st_mtime_ns for p in files))  # count catches a deploy that only deletes a file
-    if getattr(sys, "_marketmachine_src", None) != stamp:
+    newest = max(p.stat().st_mtime_ns for p in files)
+    # a package without LOADED_NS predates this check, so it is stale by definition
+    if newest > getattr(pkg, "LOADED_NS", 0) or len(files) != getattr(pkg, "N_FILES", -1):
+        # ponytail: a session importing at the same moment may see one ImportError; its next rerun recovers
         for name in [m for m in sys.modules if m == "housing" or m.startswith("housing.")]:
             del sys.modules[name]
-        sys._marketmachine_src = stamp
 
 
 _drop_stale_housing_modules()

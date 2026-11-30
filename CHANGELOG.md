@@ -6,9 +6,9 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); this p
 ## [Unreleased]
 
 ### Fix: pages broke after deploys that add shared helpers (2026-11-30)
-- Streamlit Cloud pulls new code into the running app but keeps already-imported `housing.*` modules, so a page importing a new helper from `housing.shared` failed with `ImportError` until the app was rebooted (after PR #14 and again after PR #18). `app.py` now re-imports `housing.*` when any of its source files changed since the last run, so the site recovers on the next page load without a reboot.
+- Streamlit Cloud pulls new code into the running app but keeps already-imported `housing.*` modules, so a page importing a new helper from `housing.shared` failed with `ImportError` until the app was rebooted (after PR #14 and again after PR #18). `housing/__init__.py` records when the package was imported and how many source files it had; `app.py` re-imports `housing.*` when a source file on disk is newer than that or the count changed, so the site recovers on the next page load without a reboot.
 - Verified locally: with the old `app.py`, adding a helper to `shared.py` while the app runs reproduces the live `ImportError`; with the fix, the same change loads, and the fix recovers an already-broken running app.
-- PR: [#20](https://github.com/gserfaty/MarketMachine/pull/20), 1 review round (approved; non-blocking file-deletion gap fixed by adding the file count to the fingerprint), 2 commits.
+- PR: [#20](https://github.com/gserfaty/MarketMachine/pull/20), 1 review round (approved), then CI caught an order-dependent test failure: the first version also purged on the first run of a process, which in pytest replaced modules that tests had already monkeypatched. Reworked to compare file mtimes with the package import time, 3 commits.
 
 ### Market movers news page (2026-11-30)
 - New Market movers page (Market section) with recent economy and housing headlines from free RSS feeds (Google News searches and the Federal Reserve press feed; no API keys). Shows headline link, source and age only, newest first, de-duplicated, last 72 hours, refreshed every 30 minutes.
