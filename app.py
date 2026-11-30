@@ -15,7 +15,10 @@ def _drop_stale_housing_modules() -> None:
     if pkg is None:
         return
     files = list((Path(__file__).parent / "housing").rglob("*.py"))
-    newest = max(p.stat().st_mtime_ns for p in files)
+    try:
+        newest = max(p.stat().st_mtime_ns for p in files)
+    except FileNotFoundError:  # a file vanished mid-pull; check again next run
+        return
     # a package without LOADED_NS predates this check, so it is stale by definition
     if newest > getattr(pkg, "LOADED_NS", 0) or len(files) != getattr(pkg, "N_FILES", -1):
         # ponytail: a session importing at the same moment may see one ImportError; its next rerun recovers
