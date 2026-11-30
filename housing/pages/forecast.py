@@ -8,7 +8,7 @@ import plotly.graph_objects as go
 import streamlit as st
 
 from housing import analysis, data, model, ui
-from housing.ui import GREY, INK, TEAL, fmt_pct, show, signed
+from housing.ui import DOWN, GREY, INK, TEAL, UP, fmt_pct, show, signed
 from housing.shared import _data_dir_key, cached_fred, cached_supply, cached_zillow_forecast, _safe_load_metro, metro_regions, _footer_disclaimer, _need, _mon, _try_forecast, _short, _table, _range_table, _forecast_failed
 
 
@@ -86,6 +86,8 @@ def render_forecast() -> None:
     st.subheader(f"{_short(region)} price history and forecast" if region != "United States" else "US price history and forecast")
     ui.show(ui.history_band(hist, pred, lo, hi, name=_short(region), months=h))
     st.caption(f"Zillow, through {_mon(hist.index.max())}. Dashed line and shaded area: forecast and 80% range.")
+    if metro and len(row) and result.drivers is not None:
+        _why(result, metro)
 
     st.subheader("What goes into this forecast")
     mort = cached_fred("MORTGAGE30US", _data_dir_key())
@@ -134,6 +136,54 @@ def render_forecast() -> None:
         )
 
     _footer_disclaimer()
+
+
+def _up(v: float, more: str = "up", less: str = "down") -> str:
+    return more if v >= 0 else less
+
+
+# Factor -> plain sentence from the metro's raw feature value v (log returns, as in model.build_features) and typical t.
+WHY = {
+    "Recent price momentum": lambda v, t: f"Prices {_up(v)} {abs(math.expm1(v)):.0%} last year",
+    "Longer-run trend": lambda v, t: f"Prices {_up(v)} {abs(math.expm1(v)):.0%} over 3 years",
+    "Price swings": lambda v, t: f"Prices swing {_up(v - t, 'more', 'less')} than in a typical metro",
+    "Prices vs the US": lambda v, t: f"Homes {abs(math.expm1(v)):.0%} {_up(v, 'pricier', 'cheaper')} than the US typical",
+    "Market size": lambda v, t: f"Market size (#{math.expm1(v):.0f} in the US)",
+    "US price trend": lambda v, t: f"US prices {_up(v)} {abs(math.expm1(v)):.0%} last year",
+    "Mortgage rates": lambda v, t: f"Mortgage rates {_up(v)} {abs(v):.1f} pts over the year",
+    "Homes for sale": lambda v, t: f"Homes for sale {_up(v)} {abs(math.expm1(v)):.0%} from a year ago",
+    "Price cuts": lambda v, t: f"{v:.0%} of listings had a price cut (typical {t:.0%})",
+    "New-home supply": lambda v, t: f"{v:.1f} months of new-home supply (typical {t:.1f})",
+}
+
+
+HIDDEN = {"Market size", "Prices vs the US"}  # real model inputs, but hard to read as a reason; they go into "Other factors"
+
+
+def _why(result: model.ForecastResult, metro: str) -> None:
+    a = result.drivers[result.drivers["region"] == metro].dropna(subset=["contribution"])
+    ok = ~a["factor"].isin(HIDDEN) & (a["contribution"].abs() >= 0.0005)  # skip unintuitive and ~0.0-pt factors
+    d = a[ok].loc[lambda x: x["contribution"].abs().sort_values(ascending=False).index].head(4)
+    if d.empty:
+        return
+    st.subheader("Why this forecast")
+    st.caption(f"A typical metro in normal conditions: {signed(result.drivers_baseline)}. What moves {_short(metro)} from there:")
+    other = float(a["contribution"].sum() - d["contribution"].sum())
+    r = pd.concat([pd.DataFrame({"factor": ["Other factors"], "contribution": [other]}), d.iloc[::-1]])  # first bar is drawn at the bottom
+    pts = r["contribution"] * 100
+    colors = [GREY] + [UP if v >= 0 else DOWN for v in pts.iloc[1:]]
+    fig = go.Figure(go.Bar(x=pts, y=r["factor"], orientation="h", marker_color=colors,
+                           text=[f"{signed_pp(v)} pts" for v in pts], textposition="outside", hoverinfo="skip"))
+    fig.add_vline(x=0, line_width=1, line_color=GREY)
+    lim = float(pts.abs().max()) * 1.5 or 1.0
+    fig.update_xaxes(range=[-lim, lim], showticklabels=False, showline=False)
+    fig.update_yaxes(showgrid=False)
+    fig.update_layout(margin=dict(l=8, r=8, t=8, b=8))
+    show(fig, 60 + 40 * len(r))
+    st.markdown("\n".join(
+        f"- {WHY[f](v, t) if f in WHY and pd.notna(v) else f}: {signed_pp(c * 100)} pts"
+        for f, v, t, c in d[["factor", "value", "typical", "contribution"]].itertuples(index=False)))
+    st.caption("Approximate: factors also interact, so these don't add up exactly. Not financial advice.")
 
 
 def _backtest_detail(result: model.ForecastResult, h: int) -> None:

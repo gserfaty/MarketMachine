@@ -9,6 +9,13 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); this p
 - New Market movers page (Market section) with recent economy and housing headlines from free RSS feeds (Google News searches and the Federal Reserve press feed; no API keys). Shows headline link, source and age only, newest first, de-duplicated, last 72 hours, refreshed every 30 minutes.
 - Each story gets a short rule-based "Possible market impact" note (theme and direction from keywords; the latest 30-year mortgage rate is added on mortgage-rate stories). Headlines about other countries' markets are skipped, and mixed up/down headlines get a neutral note. No AI is used. The page says these notes are automated and not financial advice.
 - If some feeds fail the rest still show; if all fail the usual "Heads up" message and Try again button appear. Logic lives in `housing/news.py` (no Streamlit import), tested offline in `tests/test_news.py`.
+- PR: [#18](https://github.com/gserfaty/MarketMachine/pull/18), 2 review rounds (changes requested: inverted jobs notes and New Mexico/New England filtered; then approved), 5 commits.
+
+### Why this forecast (2026-11-30)
+- The ML forecast page shows, under a metro's forecast, the top 4 factors pushing it up or down (for example mortgage rates, recent price momentum, homes for sale) as a small bar chart with one plain sentence each, starting from a typical metro in normal conditions. A grey "Other factors" bar holds the rest (including market size and price level vs the US, which are hard to read as reasons), so the bars add up to roughly the forecast minus the typical metro.
+- Computed once per training for every metro by swapping each factor group with a typical value and re-predicting (no new dependency); it explains the served blend, not just the ML model. Approximate: factor interactions are not split.
+- Stored on the forecast result (`drivers`, `drivers_baseline`), so monthly precomputed forecasts include it.
+- PR: [#19](https://github.com/gserfaty/MarketMachine/pull/19), 1 review round (approved; non-blocking nits left: per-date national medians, price-cut format checked live), 3 commits.
 
 ### Cleaner state maps (2026-11-23)
 - State maps (Market overview forecast, Regional explorer) no longer print a label on every state, which overlapped in the Northeast. Values show on hover and in the sorted table beside the map.
