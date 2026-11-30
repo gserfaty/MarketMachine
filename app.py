@@ -8,6 +8,7 @@ st.set_page_config(page_title="MarketMachine — US Housing", layout="wide")
 NAV = {
     "overview": st.Page("housing/pages/overview.py", title="Market overview", url_path="overview", default=True),
     "findings": st.Page("housing/pages/findings.py", title="Findings", url_path="findings", visibility="hidden"),
+    "movers": st.Page("housing/pages/market_movers.py", title="Market movers", url_path="movers"),
     "explorer": st.Page("housing/pages/explorer.py", title="Regional explorer", url_path="explorer"),
     "profile": st.Page("housing/pages/profile.py", title="Market profile", url_path="profile"),
     "forecast": st.Page("housing/pages/forecast.py", title="ML forecast", url_path="forecast"),
@@ -24,7 +25,7 @@ def main() -> None:
     ui.sync_metro(regions)
     ui.sidebar(regions)
     pg = st.navigation({
-        "Market": [NAV["overview"], NAV["findings"]],
+        "Market": [NAV["overview"], NAV["movers"], NAV["findings"]],
         "Metro": [NAV["explorer"], NAV["profile"]],
         "Money": [NAV["forecast"], NAV["financing"], NAV["affordability"], NAV["rent_vs_buy"]],
     })
