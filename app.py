@@ -1,7 +1,34 @@
 """MarketMachine — US housing market analytics and ML forecast (Streamlit app)."""
+import sys
+from pathlib import Path
+
 import streamlit as st
 
-from housing import shared, ui
+
+def _drop_stale_housing_modules() -> None:
+    """After a redeploy, re-import housing.* if its source on disk is newer than the loaded modules.
+
+    Streamlit Cloud pulls new code into the running process but keeps already-imported modules,
+    so a page importing a new helper from housing.shared failed with ImportError until a reboot.
+    """
+    pkg = sys.modules.get("housing")
+    if pkg is None:
+        return
+    files = list((Path(__file__).parent / "housing").rglob("*.py"))
+    try:
+        newest = max(p.stat().st_mtime_ns for p in files)
+    except FileNotFoundError:  # a file vanished mid-pull; check again next run
+        return
+    # a package without LOADED_NS predates this check, so it is stale by definition
+    if newest > getattr(pkg, "LOADED_NS", 0) or len(files) != getattr(pkg, "N_FILES", -1):
+        # ponytail: a session importing at the same moment may see one ImportError; its next rerun recovers
+        for name in [m for m in sys.modules if m == "housing" or m.startswith("housing.")]:
+            del sys.modules[name]
+
+
+_drop_stale_housing_modules()
+
+from housing import shared, ui  # noqa: E402  (after the stale-module check)
 
 st.set_page_config(page_title="MarketMachine — US Housing", layout="wide")
 
