@@ -14,7 +14,10 @@ def make_result() -> model.ForecastResult:
     bt = pd.DataFrame({"year": [2020, 2021], "predictor": ["blend"] * 2, "MAE": [1.0, float("nan")]})
     return model.ForecastResult(metrics, bt, pred, 0.03, pd.Timestamp("2026-01-01"),
                                 feature_importance=pd.Series([0.6, 0.4], index=["r12", "vol12"]),
-                                national_interval=(0.0, 0.06), interval_k=1.3, blend_weight=0.8)
+                                national_interval=(0.0, 0.06), interval_k=1.3, blend_weight=0.8,
+                                drivers=pd.DataFrame({"region": ["A"], "factor": ["Mortgage rates"], "contribution": [0.008],
+                                                      "value": [-0.6], "typical": [float("nan")]}),
+                                drivers_baseline=0.02)
 
 
 def test_round_trip_all_fields():
