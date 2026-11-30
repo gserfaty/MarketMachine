@@ -1,0 +1,30 @@
+from datetime import datetime, timezone
+
+from housing import news
+
+NOW = datetime(2026, 11, 30, 12, 0, tzinfo=timezone.utc)
+RSS = """<rss><channel>
+<item><title>Fed hikes interest rates by a quarter point - Reuters</title><link>https://x.test/a</link>
+<pubDate>Mon, 30 Nov 2026 10:00:00 GMT</pubDate><source url="https://reuters.com">Reuters</source></item>
+<item><title>Fed hikes interest rates by a quarter point - Reuters</title><link>https://x.test/a2</link>
+<pubDate>Mon, 30 Nov 2026 09:00:00 GMT</pubDate><source url="https://reuters.com">Reuters</source></item>
+<item><title>Celebrity chef opens new restaurant - Food Blog</title><link>https://x.test/b</link>
+<pubDate>Mon, 30 Nov 2026 11:00:00 GMT</pubDate><source url="https://food.test">Food Blog</source></item>
+<item><title>Mortgage rates fall for third week - AP</title><link>https://x.test/c</link>
+<pubDate>Mon, 23 Nov 2026 11:00:00 GMT</pubDate><source url="https://ap.test">AP</source></item>
+</channel></rss>"""
+
+
+def test_pipeline():
+    parsed = news.parse_rss(RSS)
+    assert len(parsed) == 4 and parsed[0].title == "Fed hikes interest rates by a quarter point" and parsed[0].source == "Reuters"
+    out = news.select(parsed, NOW)
+    assert [s.link for s in out] == ["https://x.test/a"]  # dupe, irrelevant and stale items dropped
+
+
+def test_classify_and_notes():
+    assert news.classify("Fed hikes interest rates") == ("Fed and interest rates", "up")
+    assert news.classify("Mortgage rates fall again") == ("mortgage rates", "down")
+    assert "may" in news.impact_note("Fed hikes interest rates")
+    assert "6.10%" in news.impact_note("Mortgage rates fall again", 6.1)
+    assert news.impact_note("Celebrity chef opens new restaurant") is None

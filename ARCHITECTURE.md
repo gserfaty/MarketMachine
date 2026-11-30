@@ -10,9 +10,10 @@
 - `housing/track.py` - CLI (`python -m housing.track`) logging each horizon's run to a local MLflow sqlite store, registering `marketmachine-{h}m` with `champion`/`challenger` aliases; `load_champion(h)`/`champion_version(h)` serve the API; `load_inputs` aliases `data.load_forecast_inputs`. Never imported by the app.
 - `housing/model.py` - feature builder (national macro features merged by date, lagged per release) and `HistGradientBoostingRegressor` forecast with backtest; 80% ranges from a market-wide + vol12-scaled metro residual split (`z_quantiles`, `interval_bounds`, `add_intervals`); learned blend weight (`fit_blend_weight`, per backtest year via `apply_blend_weights`, exposed as `ForecastResult.blend_weight`) and capped bias correction at 3m/12m (`fit_blend_intercept`, `ForecastResult.blend_intercept`).
 - `housing/finance.py` - mortgage, ARM and equity-projection math (no Streamlit).
+- `housing/news.py` - free RSS feeds (Google News searches, Federal Reserve press), parse/dedupe/relevance filter and rule-based theme + direction impact notes (no Streamlit). `shared.cached_news` caches it for 30 minutes; the Market movers page re-runs its fragment every 30 minutes.
 - `housing/ui.py` - theme, CSS, sidebar, shared widgets, disclaimer text.
 - `housing/shared.py` - cached loaders and helpers used by several pages.
-- `housing/pages/` - one script per page: overview, findings (hidden redirect to overview), explorer, profile, forecast, financing, affordability, rent_vs_buy (Money section; math in `finance.rent_vs_buy`). The state choropleth (`shared._state_map`) is shared by the explorer (history) and overview (forecast by state).
+- `housing/pages/` - one script per page: overview, findings (hidden redirect to overview), explorer, profile, forecast, financing, affordability, market_movers (Market section), rent_vs_buy (Money section; math in `finance.rent_vs_buy`). The state choropleth (`shared._state_map`) is shared by the explorer (history) and overview (forecast by state).
   Streamlit runs these files; they are not imported. Each ends with a call to its render function.
 
 ## Data flow

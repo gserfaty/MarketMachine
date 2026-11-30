@@ -9,7 +9,7 @@ import plotly.colors as pcolors
 import plotly.graph_objects as go
 import streamlit as st
 
-from housing import analysis, data, finance, model, precompute, ui
+from housing import analysis, data, finance, model, news, precompute, ui
 from housing.ui import AMBER, GREY, INK, TEAL, UP, DOWN, VIOLET, fmt_pct, show, signed
 
 DISCLAIMER = ui.D1
@@ -34,6 +34,15 @@ def cached_fred(series_id: str, data_dir: str | None = None) -> pd.Series | None
         return data.load_fred(series_id)
     except Exception:
         return None
+
+
+@st.cache_data(ttl=1800, show_spinner="Loading news")
+def cached_news() -> tuple[list[news.Story], int, str]:
+    """(stories, failed feeds, fetch time). Raises if every feed fails, so failures are not cached."""
+    stories, failed = news.fetch_all()
+    if failed == len(news.FEEDS):
+        raise RuntimeError("all news feeds failed")
+    return stories, failed, pd.Timestamp.now(tz="America/New_York").strftime("%-I:%M %p")
 
 
 @st.cache_data(ttl=86400, show_spinner="Loading listings data")

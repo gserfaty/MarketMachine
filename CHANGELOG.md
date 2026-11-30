@@ -5,6 +5,11 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); this p
 
 ## [Unreleased]
 
+### Market movers news page (2026-11-30)
+- New Market movers page (Market section) with recent economy and housing headlines from free RSS feeds (Google News searches and the Federal Reserve press feed; no API keys). Shows headline link, source and age only, newest first, de-duplicated, last 72 hours, refreshed every 30 minutes.
+- Each story gets a short rule-based "Possible market impact" note (theme and direction from keywords; the latest 30-year mortgage rate is added on mortgage-rate stories). No AI is used. The page says these notes are automated and not financial advice.
+- If some feeds fail the rest still show; if all fail the usual "Heads up" message and Try again button appear. Logic lives in `housing/news.py` (no Streamlit import), tested offline in `tests/test_news.py`.
+
 ### Cleaner state maps (2026-11-23)
 - State maps (Market overview forecast, Regional explorer) no longer print a label on every state, which overlapped in the Northeast. Values show on hover and in the sorted table beside the map.
 - Change maps use a smooth scale that only covers the side the data is on, with the same color intensity for the same size of move up or down, so a -1% state no longer looks as strong as a +5% one. The legend sits under the map, which also fits better on phones.
