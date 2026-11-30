@@ -1,5 +1,7 @@
-"""Market movers page: recent economic and housing headlines with a short impact note."""
+"""Market movers page: recent North American housing headlines with a thumbnail and a short impact note."""
 from __future__ import annotations
+
+import html
 
 import pandas as pd
 import streamlit as st
@@ -13,7 +15,32 @@ def _ago(ts: pd.Timestamp) -> str:
     return f"{mins}m ago" if mins < 60 else f"{mins // 60}h ago" if mins < 1440 else f"{mins // 1440}d ago"
 
 
-@st.fragment(run_every="30m")
+def _url(u: str) -> str:
+    """http(s) only, spaces encoded, HTML-escaped for use in an attribute; '' if not allowed."""
+    if not u.lower().startswith(("http://", "https://")) or any(ord(c) < 32 or ord(c) == 127 for c in u):
+        return ""  # control characters (e.g. a newline in a feed link) are rejected, not passed through
+    return html.escape(u.replace(" ", "%20"), quote=True)
+
+
+def _card(s: news.Story, rate: float | None) -> None:
+    theme, _ = news.classify(s.title)
+    canada = news.is_canadian(s.title, s.source)
+    label = html.escape((theme or "Housing").capitalize())
+    img = _url(s.image)
+    pic = (f'<img class="mm-thumb" src="{img}" alt="" loading="lazy" referrerpolicy="no-referrer">' if img
+           else f'<div class="mm-ph">{label}</div>')
+    note = news.impact_note(s.title, rate, canada)
+    note_html = f'<div class="mm-note">Possible market impact: {html.escape(note)}</div>' if note else ""
+    with st.container(border=True):
+        c1, c2 = st.columns([1, 3], vertical_alignment="center")
+        c1.markdown(pic, unsafe_allow_html=True)
+        c2.markdown(
+            f'<a class="mm-hl" href="{_url(s.link)}" target="_blank" rel="noopener noreferrer">{html.escape(s.title)}</a>'
+            f'<div class="mm-meta">{html.escape(s.source)} · {_ago(pd.Timestamp(s.published))}<span class="mm-chip">{label}</span></div>{note_html}',
+            unsafe_allow_html=True)
+
+
+@st.fragment(run_every="15m")
 def _stories() -> None:
     try:
         stories, failed, fetched = cached_news()
@@ -23,23 +50,18 @@ def _stories() -> None:
     s30 = cached_fred("MORTGAGE30US", _data_dir_key())
     s30 = s30.dropna() if s30 is not None else None
     rate = float(s30.iloc[-1]) if s30 is not None and not s30.empty else None
-    st.caption(f"Updated {fetched} ET · refreshes every 30 minutes")
+    st.caption(f"Updated {fetched} ET · refreshes every 15 minutes")
     if failed:
         st.caption(f"{failed} of {len(news.FEEDS)} news sources did not load.")
     if not stories:
-        st.info("No new housing or economy headlines in the last 3 days.")
+        st.info("No new US or Canada housing headlines in the last 3 days.")
     for s in stories:
-        title = s.title.replace("[", "(").replace("]", ")").replace("$", "\\$")
-        link = s.link.replace(" ", "%20").replace(")", "%29")
-        st.markdown(f"**[{title}]({link})**  \n{s.source} · {_ago(pd.Timestamp(s.published))}")
-        note = news.impact_note(s.title, rate)
-        if note:
-            st.caption(f"Possible market impact: {note}")
+        _card(s, rate)
 
 
 def render_market_movers() -> None:
     st.header("Market movers")
-    st.caption("Recent economy and housing headlines. Impact notes are automated, rule-based summaries, not financial advice.")
+    st.caption("Recent US and Canada housing headlines. Impact notes are automated, rule-based summaries, not financial advice.")
     _stories()
     _footer_disclaimer()
 

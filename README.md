@@ -118,7 +118,7 @@ Navigation is grouped Market / Metro / Money, and the chosen metro carries acros
 5. **Financing estimator** — monthly payment, 30/20/15/10-year fixed and 5/6, 10/6 SOFR ARM comparison, and equity projection.
 6. **Affordability** — ranks metros by the monthly payment against your income (30% rule), with Zillow context and the 12-month forecast.
 7. **Rent vs buy** — year-by-year net worth of buying vs renting with a break-even year; rent defaults to 0.5% of price (rule of thumb), editable.
-8. **Market movers** (Market section) — recent economy and housing headlines from free RSS feeds, refreshed every 30 minutes, each with a short rule-based "possible market impact" note (automated, not financial advice).
+8. **Market movers** (Market section) — recent US and Canada housing headlines from publisher and Google News RSS feeds (thumbnails, best sources preferred, duplicates merged), refreshed every 15 minutes, each with a short rule-based "possible market impact" note (automated, not financial advice).
 
 ## Project structure
 
