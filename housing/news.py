@@ -37,8 +37,8 @@ THEMES = {
 _UP = r"\b(ris(e|es|ing)|rose|hik(e|es|ed)|jump(s|ed)?|surg(e|es|ed)|climb(s|ed)?|higher|increas\w*|spik\w*|accelerat\w*|hotter|soar\w*)\b"
 _DOWN = r"\b(fall(s|ing)?|fell|drop(s|ped)?|cuts?|eas(e|es|ed|ing)|slump\w*|declin\w*|lower|slid(e|es)?|cool\w*|slow\w*|dip(s|ped)?|plung\w*|sink\w*)\b"
 
-_FOREIGN = (r"australia|\bu\.?k\b|britain|british|(?<!new )england|canad|china|chinese|india\b|indian\b|kenya|europe|\becb\b|eurozone|euro zone|japan|\bboj\b|"
-            r"germany|france|new zealand|\brba\b|bank of england|bank of canada|singapore|hong kong|dubai|nigeria|south africa|brazil|(?<!new )mexico|turkey|korea")
+_FOREIGN = (r"australia|\bu\.?k\b|britain|british|(?<!new )england|canad|\bchina\b|chinese|india\b|indian\b|kenya|europe|\becb\b|eurozone|euro zone|japan|\bboj\b|"
+            r"germany|france|new zealand|\brba\b|bank of england|bank of canada|singapore|hong kong|dubai|nigeria|south africa|brazil|(?<!new )mexico|\bturkey\b(?! hill)|\bkorea\b")
 _US = r"\bu\.?s\.?\b|america|\bfed\b|federal reserve|fomc|fannie|freddie|fhfa|wall street"
 
 NOTES = {
