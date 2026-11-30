@@ -1,6 +1,7 @@
 """ML forecasting: feature engineering, rolling-origin backtest, model fit.
 
-The served forecast (`pred_12m`, `national_pred`) is the equal-weight blend of model and naive momentum;
+The served forecast (`pred_12m`, `national_pred`) is w * model + (1 - w) * naive momentum + c,
+with w learned from the backtest (`fit_blend_weight`) and c a capped bias correction (`fit_blend_intercept`, 0 at 24m);
 it holds the cumulative change over the trained `horizon` months (3, 12 or 24), despite the column name.
 The model fit uses exponential recency weights with a 3-year half-life.
 

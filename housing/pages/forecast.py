@@ -157,23 +157,29 @@ WHY = {
 }
 
 
+HIDDEN = {"Market size", "Prices vs the US"}  # real model inputs, but hard to read as a reason; they go into "Other factors"
+
+
 def _why(result: model.ForecastResult, metro: str) -> None:
-    d = result.drivers[result.drivers["region"] == metro].dropna(subset=["contribution"])
-    d = d.loc[d["contribution"].abs().sort_values(ascending=False).index].head(4)
+    a = result.drivers[result.drivers["region"] == metro].dropna(subset=["contribution"])
+    ok = ~a["factor"].isin(HIDDEN) & (a["contribution"].abs() >= 0.0005)  # skip unintuitive and ~0.0-pt factors
+    d = a[ok].loc[lambda x: x["contribution"].abs().sort_values(ascending=False).index].head(4)
     if d.empty:
         return
     st.subheader("Why this forecast")
     st.caption(f"A typical metro in normal conditions: {signed(result.drivers_baseline)}. What moves {_short(metro)} from there:")
-    r = d.iloc[::-1]  # Plotly draws the first bar at the bottom
+    other = float(a["contribution"].sum() - d["contribution"].sum())
+    r = pd.concat([pd.DataFrame({"factor": ["Other factors"], "contribution": [other]}), d.iloc[::-1]])  # first bar is drawn at the bottom
     pts = r["contribution"] * 100
-    fig = go.Figure(go.Bar(x=pts, y=r["factor"], orientation="h", marker_color=[UP if v >= 0 else DOWN for v in pts],
+    colors = [GREY] + [UP if v >= 0 else DOWN for v in pts.iloc[1:]]
+    fig = go.Figure(go.Bar(x=pts, y=r["factor"], orientation="h", marker_color=colors,
                            text=[f"{signed_pp(v)} pts" for v in pts], textposition="outside", hoverinfo="skip"))
     fig.add_vline(x=0, line_width=1, line_color=GREY)
     lim = float(pts.abs().max()) * 1.5 or 1.0
     fig.update_xaxes(range=[-lim, lim], showticklabels=False, showline=False)
     fig.update_yaxes(showgrid=False)
     fig.update_layout(margin=dict(l=8, r=8, t=8, b=8))
-    show(fig, 60 + 40 * len(d))
+    show(fig, 60 + 40 * len(r))
     st.markdown("\n".join(
         f"- {WHY[f](v, t) if f in WHY and pd.notna(v) else f}: {signed_pp(c * 100)} pts"
         for f, v, t, c in d[["factor", "value", "typical", "contribution"]].itertuples(index=False)))
