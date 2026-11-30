@@ -125,7 +125,7 @@ class Story:
 def _fetch(url: str) -> bytes:
     req = urllib.request.Request(url, headers={"User-Agent": UA})
     with urllib.request.urlopen(req, timeout=10) as r:
-        return r.read()
+        return r.read(5_000_000)  # cap: real feeds are well under 1 MB
 
 
 def _fetch_page(url: str) -> str:

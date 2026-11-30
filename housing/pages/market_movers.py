@@ -17,7 +17,9 @@ def _ago(ts: pd.Timestamp) -> str:
 
 def _url(u: str) -> str:
     """http(s) only, spaces encoded, HTML-escaped for use in an attribute; '' if not allowed."""
-    return html.escape(u.replace(" ", "%20"), quote=True) if u.lower().startswith(("http://", "https://")) else ""
+    if not u.lower().startswith(("http://", "https://")) or any(ord(c) < 32 or ord(c) == 127 for c in u):
+        return ""  # control characters (e.g. a newline in a feed link) are rejected, not passed through
+    return html.escape(u.replace(" ", "%20"), quote=True)
 
 
 def _card(s: news.Story, rate: float | None) -> None:

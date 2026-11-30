@@ -36,7 +36,7 @@ def cached_fred(series_id: str, data_dir: str | None = None) -> pd.Series | None
         return None
 
 
-@st.cache_data(ttl=900, show_spinner="Loading news")
+@st.cache_data(ttl=840, show_spinner="Loading news")  # just under the 15-min fragment rerun, so each rerun fetches fresh
 def cached_news() -> tuple[list[news.Story], int, str]:
     """(stories, failed feeds, fetch time). Raises if every feed fails, so failures are not cached."""
     stories, failed = news.fetch_all()
