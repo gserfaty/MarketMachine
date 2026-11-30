@@ -28,3 +28,14 @@ def test_classify_and_notes():
     assert "may" in news.impact_note("Fed hikes interest rates")
     assert "6.10%" in news.impact_note("Mortgage rates fall again", 6.1)
     assert news.impact_note("Celebrity chef opens new restaurant") is None
+
+
+def test_foreign_and_mixed():
+    assert not news.is_relevant("Australia records fall in house prices as buyers flee")
+    assert not news.is_relevant("Kenya's inflation rises to 7.6% in November")
+    assert news.is_relevant("Australia housing slump hits US homebuilder stocks")
+    assert news.is_relevant("Fed holds rates as UK inflation rises")
+    assert not news.is_relevant("U.K. residents hold advantage in the housing market")
+    t = "Treasury yield lower even as the Fed gets ready to hike"
+    assert news.classify(t) == ("Fed and interest rates", None)
+    assert news.impact_note(t) == news.NOTES[("Fed and interest rates", None)]

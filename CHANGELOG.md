@@ -7,7 +7,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); this p
 
 ### Market movers news page (2026-11-30)
 - New Market movers page (Market section) with recent economy and housing headlines from free RSS feeds (Google News searches and the Federal Reserve press feed; no API keys). Shows headline link, source and age only, newest first, de-duplicated, last 72 hours, refreshed every 30 minutes.
-- Each story gets a short rule-based "Possible market impact" note (theme and direction from keywords; the latest 30-year mortgage rate is added on mortgage-rate stories). No AI is used. The page says these notes are automated and not financial advice.
+- Each story gets a short rule-based "Possible market impact" note (theme and direction from keywords; the latest 30-year mortgage rate is added on mortgage-rate stories). Headlines about other countries' markets are skipped, and mixed up/down headlines get a neutral note. No AI is used. The page says these notes are automated and not financial advice.
 - If some feeds fail the rest still show; if all fail the usual "Heads up" message and Try again button appear. Logic lives in `housing/news.py` (no Streamlit import), tested offline in `tests/test_news.py`.
 
 ### Cleaner state maps (2026-11-23)

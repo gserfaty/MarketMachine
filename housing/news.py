@@ -32,6 +32,10 @@ THEMES = {
 _UP = r"\b(ris(e|es|ing)|rose|hik(e|es|ed)|jump(s|ed)?|surg(e|es|ed)|climb(s|ed)?|higher|increas\w*|spik\w*|accelerat\w*|hotter|soar\w*)\b"
 _DOWN = r"\b(fall(s|ing)?|fell|drop(s|ped)?|cuts?|eas(e|es|ed|ing)|slump\w*|declin\w*|lower|slid(e|es)?|cool\w*|slow\w*|dip(s|ped)?|plung\w*|sink\w*)\b"
 
+_FOREIGN = (r"australia|\bu\.?k\b|britain|british|england|canad|china|chinese|india\b|indian\b|kenya|europe|\becb\b|eurozone|euro zone|japan|\bboj\b|"
+            r"germany|france|new zealand|\brba\b|bank of england|bank of canada|singapore|hong kong|dubai|nigeria|south africa|brazil|mexico|turkey|korea")
+_US = r"\bu\.?s\.?\b|america|\bfed\b|federal reserve|fomc|fannie|freddie|fhfa|wall street"
+
 NOTES = {
     ("mortgage rates", "up"): "Higher mortgage rates may raise monthly payments and cool buyer demand.",
     ("mortgage rates", "down"): "Lower mortgage rates could cut monthly payments and bring buyers back.",
@@ -100,6 +104,8 @@ def _norm(title: str) -> str:
 
 
 def is_relevant(title: str) -> bool:
+    if re.search(_FOREIGN, title, re.I) and not re.search(_US, title, re.I):
+        return False  # about another country's market
     return any(re.search(p, title, re.I) for p in THEMES.values())
 
 
@@ -121,8 +127,8 @@ def classify(title: str) -> tuple[str | None, str | None]:
     """(theme, direction) for a headline; direction is 'up', 'down' or None."""
     theme = next((t for t, p in THEMES.items() if re.search(p, title, re.I)), None)
     up, down = re.search(_UP, title, re.I), re.search(_DOWN, title, re.I)
-    if up and down:  # mixed signals: the first one is usually the subject's move
-        return theme, "up" if up.start() < down.start() else "down"
+    if up and down:  # mixed signals: do not guess
+        return theme, None
     return theme, "up" if up else "down" if down else None
 
 
