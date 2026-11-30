@@ -114,7 +114,7 @@ Navigation is grouped Market / Metro / Money, and the chosen metro carries acros
 1. **Market overview** — one-sentence US headline with forecast, KPIs (typical value, 12-month change, mortgage rate, Case-Shiller), trend charts, and top markets (predicted gainers and laggards, best past performers, most valuable metros), plus a US map of the median 12-month forecast by state.
 2. **Regional explorer** — filter/sort metros or states, bar chart of top movers, state map, per-region history.
 3. **Market profile** — single-metro profile, comparison, and similar markets.
-4. **ML forecast** — a metro's 12-month forecast with its 80% range, how reliable the model has been, and all-metro predictions.
+4. **ML forecast** — a metro's 12-month forecast with its 80% range, "Why this forecast" (the 3-4 factors pushing it up or down, e.g. mortgage rates or price momentum), how reliable the model has been, and all-metro predictions.
 5. **Financing estimator** — monthly payment, 30/20/15/10-year fixed and 5/6, 10/6 SOFR ARM comparison, and equity projection.
 6. **Affordability** — ranks metros by the monthly payment against your income (30% rule), with Zillow context and the 12-month forecast.
 7. **Rent vs buy** — year-by-year net worth of buying vs renting with a break-even year; rent defaults to 0.5% of price (rule of thumb), editable.

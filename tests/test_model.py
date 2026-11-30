@@ -149,6 +149,18 @@ def test_train_and_evaluate_with_mortgage(mortgage_result):
     assert np.isfinite(result.national_interval).all()
 
 
+def test_forecast_drivers_explain_served(mortgage_result):
+    r = mortgage_result
+    d = r.drivers
+    assert set(d["region"]) == set(r.predictions["region"])
+    assert np.isfinite(d["contribution"]).all() and np.isfinite(r.drivers_baseline)
+    total = r.drivers_baseline + d.groupby("region")["contribution"].sum()
+    gap = (total - r.predictions.set_index("region")["pred_12m"]).abs()
+    # Perturbation is one-group-at-a-time, so tree interactions are left over; on the fixture the gap is
+    # ~0.35 pts mean / ~1.2 pts max against several points of total movement. 2 pts catches a broken sum/scale.
+    assert gap.max() < 0.02, gap.sort_values().tail()
+
+
 def test_add_intervals_no_leakage():
     rng = np.random.default_rng(0)
     rows = [(r, y, rng.normal(0.03, 0.02), rng.normal(0.03, 0.02)) for y in range(2010, 2015) for r in "abcde"]

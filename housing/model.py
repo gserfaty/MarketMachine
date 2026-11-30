@@ -153,6 +153,8 @@ class ForecastResult:
     blend_weight: float = 0.5  # w on the model in the served blend
     blend_intercept: float = 0.0  # learned shift added to the served blend (0 at 24m)
     model: HistGradientBoostingRegressor | None = None
+    drivers: pd.DataFrame | None = None  # region, factor, contribution, value, typical (see forecast_drivers)
+    drivers_baseline: float = float("nan")  # served forecast for the typical row; + sum(contribution) ~ pred_12m
 
 
 def _active_feature_cols(df: pd.DataFrame, cols: list[str] = FEATURE_COLS) -> list[str]:
@@ -178,6 +180,58 @@ def _fit_model(train: pd.DataFrame, feature_cols: list[str], ref_date: pd.Timest
     )
     model.fit(train[feature_cols], train["y"], sample_weight=recency_weights(train["date"], ref_date))
     return model
+
+
+# factor -> (features, feature shown in the label). Momentum also carries the naive-trend part of the blend.
+DRIVER_GROUPS = {
+    "Recent price momentum": (["r1", "r3", "r6", "r12", "accel"], "r12"),
+    "Longer-run trend": (["r24", "r36", "drawdown36"], "r36"),
+    "Price swings": (["vol12"], "vol12"),
+    "Prices vs the US": (["rel_us"], "rel_us"),
+    "Market size": (["log_size_rank"], "log_size_rank"),
+    "US price trend": (["us_r12"], "us_r12"),
+    "Mortgage rates": (["mort", "mort_chg12"], "mort_chg12"),
+    "Homes for sale": (["inv_yoy"], "inv_yoy"),
+    "Price cuts": (["pc", "pc_chg12"], "pc"),
+    "New-home supply": (["msacsr", "msacsr_chg12"], "msacsr"),
+}
+NATIONAL_COLS = {"us_r12", "mort", "mort_chg12", "msacsr", "msacsr_chg12"}  # same for every metro on a date
+
+
+def forecast_drivers(model_, latest: pd.DataFrame, history: pd.DataFrame, feature_cols: list[str],
+                     w: float, c0: float, horizon: int) -> tuple[pd.DataFrame, float]:
+    """Per-metro contribution of each DRIVER_GROUPS factor to the served forecast, plus the typical-row baseline.
+
+    Typical row: cross-metro median of `latest` for metro features; for NATIONAL_COLS (equal across metros on a date)
+    the median over `history`, i.e. normal rate/supply conditions. Contribution of a group = w * the mean of
+    [model(actual) - model(actual, group set to typical)] and [model(typical, group set to actual) - model(typical)],
+    in simple-return units; momentum adds (1 - w) * (naive - naive_typical). Baseline = served blend of the typical row (incl. c0).
+    """
+    # ponytail: one-at-a-time perturbation (averaged both ways), so interactions are not split and baseline + sum only
+    # approximates the served number; upgrade path is SHAP (TreeExplainer) if exact additivity matters.
+    X = latest[feature_cols]
+    typ = X[[c for c in feature_cols if c not in NATIONAL_COLS]].median()
+    typ = pd.concat([typ, history[[c for c in feature_cols if c in NATIONAL_COLS]].median()])[feature_cols]
+    simple = lambda Z: np.exp(model_.predict(Z)) - 1.0
+    naive = lambda r12: np.exp(np.asarray(r12, float) * horizon / 12) - 1.0
+    actual = simple(X)
+    typ_rows = pd.DataFrame([typ.to_numpy()] * len(X), index=X.index, columns=feature_cols)
+    base_model = simple(typ_rows.iloc[:1])[0]
+    baseline = float(blend(base_model, naive(typ["r12"]), w) + c0)
+    out = []
+    for factor, (cols, show_col) in DRIVER_GROUPS.items():
+        cols = [c for c in cols if c in feature_cols]
+        if not cols:
+            continue
+        Z, T = X.copy(), typ_rows.copy()
+        Z[cols], T[cols] = typ_rows[cols], X[cols]
+        contrib = w * ((actual - simple(Z)) + (simple(T) - base_model)) / 2
+        if factor == "Recent price momentum":
+            contrib = contrib + (1 - w) * (naive(X["r12"]) - naive(typ["r12"]))
+        out.append(pd.DataFrame({"region": X.index, "factor": factor, "contribution": contrib,
+                                 "value": X[show_col].to_numpy() if show_col in X else np.nan,
+                                 "typical": typ.get(show_col, np.nan)}))
+    return pd.concat(out, ignore_index=True), baseline
 
 
 PREDICTORS = ["model", "blend", "naive_momentum", "zero"]
@@ -385,6 +439,7 @@ def train_and_evaluate(
     served = blend(latest_pred_simple, naive_latest, w) + c0
 
     lo, hi = interval_bounds(served, latest_feat["vol12"].to_numpy(), q)
+    drivers, drivers_baseline = forecast_drivers(full_model, latest_feat, feat, feature_cols, w, c0, horizon)
     latest_snapshot = long_df[long_df["date"] == as_of][["region", "state", "value"]].drop_duplicates(
         "region"
     )
@@ -413,6 +468,8 @@ def train_and_evaluate(
         blend_weight=w,
         blend_intercept=c0,
         model=full_model,
+        drivers=drivers,
+        drivers_baseline=drivers_baseline,
     )
 
 
