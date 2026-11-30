@@ -24,12 +24,14 @@ FEEDS = [
     ("Mortgage News Daily", "https://www.mortgagenewsdaily.com/rss/news"),
     ("The Globe and Mail", "https://www.theglobeandmail.com/arc/outboundfeeds/rss/category/real-estate/"),
     ("CBC", "https://www.cbc.ca/webfeed/rss/rss-business"),
+    ("Calculated Risk", "https://www.calculatedriskblog.com/feeds/posts/default"),
 ] + [(f"Google News: {q}", _GN + quote_plus(q + " when:3d")) for q in (
     "housing market", "mortgage rates", "home sales inventory", "homebuilders housing starts", "Fed mortgage rates housing")] + [
     (f"Google News: {q}", _GN_CA + quote_plus(q + " when:3d")) for q in (
     "Canada housing market", "Canada mortgage rates Bank of Canada", "Canada home prices rents")]
-# ponytail: Calculated Risk, The Real Deal, Inman and Financial Post were checked and skipped (Atom only / 403 / HTML), add when they serve RSS
+# ponytail: The Real Deal, Inman and Financial Post were checked and skipped (403 / HTML), add when they serve RSS
 MAX_AGE = timedelta(hours=72)
+THEME_CAP = 2
 SIMILARITY = 0.5  # Jaccard threshold on content words for 'same story'
 MIN_GOOD = 8  # include tier-3 sources only when fewer tier 1-2 stories exist
 
@@ -45,7 +47,7 @@ _NOISE = (r"rates today|today.s (mortgage|refinance)|compare (today|mortgage)|ra
 TIER1 = (r"reuters|associated press|\bap\b|ap news|bloomberg|wall street journal|\bwsj\b|new york times|nytimes|washington post|financial times|\bft\b|"
          r"globe and mail|\bcbc\b|financial post|\bnpr\b")
 TIER2 = (r"cnbc|marketwatch|barron|axios|fortune|forbes|\bcnn\b|\bcbs\b|\babc news|\bnbc|yahoo|fox business|bankrate|housingwire|real deal|inman|"
-         r"realtor\.com|redfin|zillow|mortgage news daily")
+         r"realtor\.com|redfin|zillow|mortgage news daily|calculated risk")
 
 
 def tier(source: str) -> int:
@@ -165,7 +167,21 @@ def _item_image(item) -> str:
 def parse_rss(xml: bytes | str, default_source: str = "") -> list[Story]:
     """Parse RSS items into Stories (headline, link, source, date, image URL; descriptions are never kept)."""
     out = []
-    for item in ET.fromstring(xml).iter("item"):
+    root = ET.fromstring(xml)
+    if root.tag.endswith("}feed"):  # Atom
+        a = "{http://www.w3.org/2005/Atom}"
+        for e in root.iter(a + "entry"):
+            link = next((l.get("href", "") for l in e.iter(a + "link") if l.get("rel", "alternate") == "alternate"), "")
+            try:
+                dt = datetime.fromisoformat((e.findtext(a + "published") or e.findtext(a + "updated") or "").replace("Z", "+00:00")).astimezone(timezone.utc)
+            except ValueError:
+                continue
+            m = re.search(r"<img[^>]+src=[\"']([^\"']+)", html.unescape(e.findtext(a + "content") or ""), re.I)
+            title = (e.findtext(a + "title") or "").strip()
+            if title and link.startswith("http"):
+                out.append(Story(html.unescape(title), link, default_source, dt, _http(m[1]) if m else ""))
+        return out
+    for item in root.iter("item"):
         title = (item.findtext("title") or "").strip()
         link = (item.findtext("link") or "").strip()
         src = item.find("source")
@@ -222,6 +238,17 @@ def similar(a: str, b: str, threshold: float = SIMILARITY) -> bool:
     return bool(ta and tb) and len(ta & tb) / len(ta | tb) >= threshold
 
 
+_MARKET = (r"home prices?|house prices?|home values?|home sales|existing[- ]home|pending home|new[- ]home sales|inventory|rents?\b|rental|"
+           r"mortgage rates?|affordab|housing starts|building permits|foreclos|delinquen|homebuilders?|housing market|case-shiller|listings")
+_TRADE = (r"nominees?|appoints?|\bhires?\b|names? (a |new )?(ceo|president|chief|head)|picks? up|acquires?|acquisition|partners? with|launch(es)? |"
+          r"webinar|podcast|capital markets|\bceo\b|committee|rebrands?|promotes?|joins? ")
+
+
+def relevance(title: str) -> int:
+    """Market-news score: boosts price/sales/rate/supply stories, penalises trade, personnel and corporate items."""
+    return 2 * bool(re.search(_MARKET, title, re.I)) + bool(re.search(r"\bfed\b|bank of canada|federal reserve", title, re.I)) - 3 * bool(re.search(_TRADE, title, re.I))
+
+
 def is_canadian(title: str, source: str = "") -> bool:
     return bool(re.search(_CA, title, re.I) or re.search(r"globe and mail|\bcbc\b|financial post", source, re.I))
 
@@ -240,7 +267,7 @@ def dedupe(stories: list[Story]) -> tuple[list[Story], dict[Story, list[Story]]]
     """Merge headlines about the same event, keeping the best source tier, then a direct link, then the newest. Returns (kept, {kept: dropped})."""
     kept: list[Story] = []
     merged: dict[Story, list[Story]] = {}
-    for s in sorted(stories, key=lambda s: (tier(s.source), _is_google(s), -s.published.timestamp())):
+    for s in sorted(stories, key=lambda s: (tier(s.source), not s.image, _is_google(s), -s.published.timestamp())):
         win = next((k for k in kept if similar(k.title, s.title)), None)
         if win is None:
             kept.append(s)
@@ -252,14 +279,20 @@ def dedupe(stories: list[Story]) -> tuple[list[Story], dict[Story, list[Story]]]
 def select(stories: list[Story], now: datetime | None = None, limit: int = 12) -> list[Story]:
     """Recent, relevant, de-duplicated stories (tiers 1-2 preferred), newest first."""
     now = now or datetime.now(timezone.utc)
-    ok = [s for s in stories if not any(b in s.source.lower() for b in BLOCKED_SOURCES) and not re.search(_OPINION + "|" + _NOISE, s.title, re.I)
+    ok = [s for s in stories if not re.search(r"\buk\b|australia|india|\bnz\b|south africa", s.source, re.I) and not any(b in s.source.lower() for b in BLOCKED_SOURCES) and not re.search(_OPINION + "|" + _NOISE, s.title, re.I)
           and -timedelta(hours=1) <= now - s.published <= MAX_AGE and is_relevant(s.title)]
     kept, merged = dedupe(ok)
     kept = [replace(k, image=next((d.image for d in merged.get(k, []) if d.image), "")) if not k.image else k for k in kept]  # borrow a duplicate's image
     good = [s for s in kept if tier(s.source) < 3]
     pool = good if len(good) >= MIN_GOOD else kept  # tier-3 only fills in when tiers 1-2 are thin
-    pool = sorted(pool, key=lambda s: (tier(s.source), -s.published.timestamp()))[:limit]
-    return sorted(pool, key=lambda s: s.published, reverse=True)
+    pool = [s for s in pool if relevance(s.title) >= 0]
+    out, per_theme = [], {}
+    for s in sorted(pool, key=lambda s: (-relevance(s.title), tier(s.source), not s.image, -s.published.timestamp())):
+        theme = classify(s.title)[0]
+        if theme is None or per_theme.get(theme, 0) < THEME_CAP:  # cap repeats (e.g. daily rate recaps) so the page covers more topics
+            per_theme[theme] = per_theme.get(theme, 0) + 1
+            out.append(s)
+    return sorted(out[:limit], key=lambda s: s.published, reverse=True)
 
 
 _NEG_JOBS = r"unemployment|jobless|layoffs?|job cuts|job losses|lays? off"

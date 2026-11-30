@@ -105,7 +105,7 @@ def test_tier3_only_fills_when_thin():
     mk = lambda i, src: news.Story(f"{topics[i]} shift, housing report shows", f"https://x.test/{i}", src, NOW)
     t3 = [mk(i, "Local Paper") for i in range(3)]
     t2 = [mk(i, "CNBC") for i in range(3, 10)] + [news.Story("Hartford lumber tariffs housing outlook", "https://x.test/h", "CNBC", NOW)]
-    assert len(news.select(t3 + t2[:3], NOW)) == 6  # thin: tier 3 included
+    assert any(s.source == "Local Paper" for s in news.select(t3 + t2[:3], NOW))  # thin: tier 3 included
     assert all(s.source == "CNBC" for s in news.select(t3 + t2, NOW))  # 8 tier-2 stories: tier 3 dropped
 
 
@@ -126,3 +126,15 @@ def test_canada_notes():
     n = news.impact_note("Mortgage rates fall again", 6.1, canada=True)
     assert "6.10" not in n and "Fed" not in news.impact_note("Bank of Canada holds interest rates", 6.1, canada=True)
     assert news.tier("The Globe and Mail") == 1 and news.tier("Redfin") == 2 and news.tier("Norada") == 3
+
+
+def test_relevance_theme_cap_and_atom():
+    assert news.relevance("HUD seeks key manufactured housing committee nominees") < 0 < news.relevance("Home prices fall as mortgage rates climb")
+    mk = lambda i, t: news.Story(t, f"https://x.test/{i}", "CNBC", NOW)
+    items = [mk(1, "Mortgage rates hold steady this week, lenders report"), mk(2, "Mortgage rates edge lower as bond yields ease"),
+             mk(3, "Mortgage rates rebound after holiday lull stalls"), mk(4, "Home prices slip in Phoenix as inventory builds")]
+    assert sum("Mortgage" in s.title for s in news.select(items, NOW)) == 2
+    atom = """<feed xmlns="http://www.w3.org/2005/Atom"><entry><title>Existing home sales rise</title><link rel="alternate" href="https://c.test/p"/>
+<published>2026-11-30T10:00:00-05:00</published><content type="html">&lt;img src="https://c.test/i.png"&gt;</content></entry></feed>"""
+    s = news.parse_rss(atom, "Calculated Risk")[0]
+    assert (s.title, s.link, s.image, s.source, s.published.hour) == ("Existing home sales rise", "https://c.test/p", "https://c.test/i.png", "Calculated Risk", 15)

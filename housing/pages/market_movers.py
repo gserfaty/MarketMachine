@@ -23,14 +23,14 @@ def _url(u: str) -> str:
 def _card(s: news.Story, rate: float | None) -> None:
     theme, _ = news.classify(s.title)
     canada = news.is_canadian(s.title, s.source)
-    label = html.escape(theme or "Housing")
+    label = html.escape((theme or "Housing").capitalize())
     img = _url(s.image)
     pic = (f'<img class="mm-thumb" src="{img}" alt="" loading="lazy" referrerpolicy="no-referrer">' if img
-           else f'<div class="mm-ph">{label.capitalize()}</div>')
+           else f'<div class="mm-ph">{label}</div>')
     note = news.impact_note(s.title, rate, canada)
     note_html = f'<div class="mm-note">Possible market impact: {html.escape(note)}</div>' if note else ""
     with st.container(border=True):
-        c1, c2 = st.columns([1, 2], vertical_alignment="center")
+        c1, c2 = st.columns([1, 3], vertical_alignment="center")
         c1.markdown(pic, unsafe_allow_html=True)
         c2.markdown(
             f'<a class="mm-hl" href="{_url(s.link)}" target="_blank" rel="noopener noreferrer">{html.escape(s.title)}</a>'
