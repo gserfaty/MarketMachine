@@ -1,7 +1,27 @@
 """MarketMachine — US housing market analytics and ML forecast (Streamlit app)."""
+import sys
+from pathlib import Path
+
 import streamlit as st
 
-from housing import shared, ui
+
+def _drop_stale_housing_modules() -> None:
+    """After a redeploy, re-import housing.* if its source changed since the last run.
+
+    Streamlit Cloud pulls new code into the running process but keeps already-imported modules,
+    so a page importing a new helper from housing.shared failed with ImportError until a reboot.
+    """
+    # ponytail: process-wide fingerprint; a rerun racing the purge in another session may re-import twice, harmless
+    stamp = max(p.stat().st_mtime_ns for p in (Path(__file__).parent / "housing").rglob("*.py"))
+    if getattr(sys, "_marketmachine_src", None) != stamp:
+        for name in [m for m in sys.modules if m == "housing" or m.startswith("housing.")]:
+            del sys.modules[name]
+        sys._marketmachine_src = stamp
+
+
+_drop_stale_housing_modules()
+
+from housing import shared, ui  # noqa: E402  (after the stale-module check)
 
 st.set_page_config(page_title="MarketMachine — US Housing", layout="wide")
 

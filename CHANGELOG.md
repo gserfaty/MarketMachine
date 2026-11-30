@@ -5,6 +5,10 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); this p
 
 ## [Unreleased]
 
+### Fix: pages broke after deploys that add shared helpers (2026-11-30)
+- Streamlit Cloud pulls new code into the running app but keeps already-imported `housing.*` modules, so a page importing a new helper from `housing.shared` failed with `ImportError` until the app was rebooted (after PR #14 and again after PR #18). `app.py` now re-imports `housing.*` when any of its source files changed since the last run, so the site recovers on the next page load without a reboot.
+- Verified locally: with the old `app.py`, adding a helper to `shared.py` while the app runs reproduces the live `ImportError`; with the fix, the same change loads, and the fix recovers an already-broken running app.
+
 ### Market movers news page (2026-11-30)
 - New Market movers page (Market section) with recent economy and housing headlines from free RSS feeds (Google News searches and the Federal Reserve press feed; no API keys). Shows headline link, source and age only, newest first, de-duplicated, last 72 hours, refreshed every 30 minutes.
 - Each story gets a short rule-based "Possible market impact" note (theme and direction from keywords; the latest 30-year mortgage rate is added on mortgage-rate stories). Headlines about other countries' markets are skipped, and mixed up/down headlines get a neutral note. No AI is used. The page says these notes are automated and not financial advice.
