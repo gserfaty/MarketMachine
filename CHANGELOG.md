@@ -9,6 +9,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); this p
 - The ML forecast page shows, under a metro's forecast, the top 4 factors pushing it up or down (for example mortgage rates, recent price momentum, homes for sale) as a small bar chart with one plain sentence each, starting from a typical metro in normal conditions. A grey "Other factors" bar holds the rest (including market size and price level vs the US, which are hard to read as reasons), so the bars add up to roughly the forecast minus the typical metro.
 - Computed once per training for every metro by swapping each factor group with a typical value and re-predicting (no new dependency); it explains the served blend, not just the ML model. Approximate: factor interactions are not split.
 - Stored on the forecast result (`drivers`, `drivers_baseline`), so monthly precomputed forecasts include it.
+- PR: [#19](https://github.com/gserfaty/MarketMachine/pull/19), 1 review round (approved; non-blocking nits left: per-date national medians, price-cut format checked live), 3 commits.
 
 ### Cleaner state maps (2026-11-23)
 - State maps (Market overview forecast, Regional explorer) no longer print a label on every state, which overlapped in the Northeast. Values show on hover and in the sorted table beside the map.
