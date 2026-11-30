@@ -29,8 +29,9 @@ def _stories() -> None:
     if not stories:
         st.info("No new housing or economy headlines in the last 3 days.")
     for s in stories:
-        title = s.title.replace("[", "(").replace("]", ")")
-        st.markdown(f"**[{title}]({s.link})**  \n{s.source} · {_ago(pd.Timestamp(s.published))}")
+        title = s.title.replace("[", "(").replace("]", ")").replace("$", "\\$")
+        link = s.link.replace(" ", "%20").replace(")", "%29")
+        st.markdown(f"**[{title}]({link})**  \n{s.source} · {_ago(pd.Timestamp(s.published))}")
         note = news.impact_note(s.title, rate)
         if note:
             st.caption(f"Possible market impact: {note}")

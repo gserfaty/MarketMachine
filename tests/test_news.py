@@ -1,6 +1,7 @@
 from datetime import datetime, timezone
 
 from housing import news
+from housing.news import _norm
 
 NOW = datetime(2026, 11, 30, 12, 0, tzinfo=timezone.utc)
 RSS = """<rss><channel>
@@ -39,3 +40,23 @@ def test_foreign_and_mixed():
     t = "Treasury yield lower even as the Fed gets ready to hike"
     assert news.classify(t) == ("Fed and interest rates", None)
     assert news.impact_note(t) == news.NOTES[("Fed and interest rates", None)]
+
+
+def test_jobs_inversion_and_us_places():
+    assert news.classify("Unemployment rate rises to 4.6%")[1] == "down"
+    assert news.classify("Jobless claims fall to lowest in months")[1] == "up"
+    assert news.classify("Employers add jobs as payrolls rise")[1] == "up"
+    for t in ("New Mexico housing market cools", "New England home prices rise", "New Jersey home sales fall"):
+        assert news.is_relevant(t), t
+    assert not news.is_relevant("Bank of England holds rates as house prices rise")
+    assert not news.is_relevant("Mexico housing market cools")
+
+
+def test_blocked_sources_and_opinion():
+    def story(title, source):
+        return news.Story(title, "https://x.test/" + _norm(title)[:8], source, NOW)
+    items = [story("Fed Rate Hike Odds Hit 95% as inflation stays high", "CoinGape"),
+             story("Ron Paul: The Chained CPI Con - OpEd", "Eurasia Review"),
+             story("Opinion: why mortgage rates matter", "Some Paper"),
+             story("Mortgage rates edge higher this week", "AP")]
+    assert [s.source for s in news.select(items, NOW)] == ["AP"]

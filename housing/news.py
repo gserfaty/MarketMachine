@@ -17,6 +17,11 @@ FEEDS = [(f"Google News: {q}", _GN + quote_plus(q + " when:3d")) for q in (
     ("Federal Reserve", "https://www.federalreserve.gov/feeds/press_all.xml")]
 MAX_AGE = timedelta(hours=72)
 
+# crypto, forex and opinion outlets (substring match on the lowercase source name) and opinion headlines
+BLOCKED_SOURCES = ("coingape", "tokenpost", "eurasia review", "crypto", "coin", "kucoin", "forex", "fxstreet", "fxempire",
+                   "tradingview", "traders union", "tradingkey", "tradingpedia", "tradingnews", "asktraders", "gotrade", "cryptorank")
+_OPINION = r"op-?ed|\bopinion\b|commentary"
+
 # theme -> keyword regex; checked in this order, first match wins
 THEMES = {
     "mortgage rates": r"mortgage|refinanc",
@@ -32,8 +37,8 @@ THEMES = {
 _UP = r"\b(ris(e|es|ing)|rose|hik(e|es|ed)|jump(s|ed)?|surg(e|es|ed)|climb(s|ed)?|higher|increas\w*|spik\w*|accelerat\w*|hotter|soar\w*)\b"
 _DOWN = r"\b(fall(s|ing)?|fell|drop(s|ped)?|cuts?|eas(e|es|ed|ing)|slump\w*|declin\w*|lower|slid(e|es)?|cool\w*|slow\w*|dip(s|ped)?|plung\w*|sink\w*)\b"
 
-_FOREIGN = (r"australia|\bu\.?k\b|britain|british|england|canad|china|chinese|india\b|indian\b|kenya|europe|\becb\b|eurozone|euro zone|japan|\bboj\b|"
-            r"germany|france|new zealand|\brba\b|bank of england|bank of canada|singapore|hong kong|dubai|nigeria|south africa|brazil|mexico|turkey|korea")
+_FOREIGN = (r"australia|\bu\.?k\b|britain|british|(?<!new )england|canad|china|chinese|india\b|indian\b|kenya|europe|\becb\b|eurozone|euro zone|japan|\bboj\b|"
+            r"germany|france|new zealand|\brba\b|bank of england|bank of canada|singapore|hong kong|dubai|nigeria|south africa|brazil|(?<!new )mexico|turkey|korea")
 _US = r"\bu\.?s\.?\b|america|\bfed\b|federal reserve|fomc|fannie|freddie|fhfa|wall street"
 
 NOTES = {
@@ -116,11 +121,14 @@ def select(stories: list[Story], now: datetime | None = None, limit: int = 10) -
     for s in sorted(stories, key=lambda s: s.published, reverse=True):
         key = _norm(s.title)[:60]
         age = now - s.published
-        if key in seen or age > MAX_AGE or age < -timedelta(hours=1) or not is_relevant(s.title):
+        if key in seen or any(b in s.source.lower() for b in BLOCKED_SOURCES) or re.search(_OPINION, s.title, re.I) or age > MAX_AGE or age < -timedelta(hours=1) or not is_relevant(s.title):
             continue
         seen.add(key)
         out.append(s)
     return out[:limit]
+
+
+_NEG_JOBS = r"unemployment|jobless|layoffs?|job cuts|job losses|lays? off"
 
 
 def classify(title: str) -> tuple[str | None, str | None]:
@@ -129,7 +137,10 @@ def classify(title: str) -> tuple[str | None, str | None]:
     up, down = re.search(_UP, title, re.I), re.search(_DOWN, title, re.I)
     if up and down:  # mixed signals: do not guess
         return theme, None
-    return theme, "up" if up else "down" if down else None
+    direction = "up" if up else "down" if down else None
+    if theme == "jobs and economy" and direction and re.search(_NEG_JOBS, title, re.I):
+        direction = "down" if direction == "up" else "up"  # rising unemployment = weaker labor market
+    return theme, direction
 
 
 def impact_note(title: str, mortgage_rate: float | None = None) -> str | None:
